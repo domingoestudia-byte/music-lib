@@ -11,15 +11,29 @@ function formatearDuracion(segundos) {
 export async function generateMetadata({ params }) {
   const { id } = await params
   const supabase = createSupabaseServerClient()
+  if (!supabase) {
+    return { title: "MusicApp | Canción" }
+  }
+
   const { data } = await supabase.from('canciones').select('titulo').eq('id', id).single()
   return {
-    title: data ? `MusicLib | ${data.titulo}` : "MusicLib | Canción",
+    title: data ? `MusicApp | ${data.titulo}` : "MusicApp | Canción",
   }
 }
 
 export default async function DetalleCancion({ params }) {
   const { id } = await params
   const supabase = createSupabaseServerClient()
+
+  if (!supabase) {
+    return (
+      <div className="w-full px-6 py-8 flex flex-col items-center justify-center min-h-[60vh]">
+        <h1 className="text-2xl font-bold text-white">Supabase no configurado</h1>
+        <p className="text-zinc-400 mt-2">Configura las variables de entorno de Supabase para usar la biblioteca.</p>
+      </div>
+    )
+  }
+
   const { data: cancion, error } = await supabase
     .from('canciones')
     .select('*')

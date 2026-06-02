@@ -8,6 +8,10 @@ export async function POST(req) {
   }
 
   const supabase = createSupabaseServerClient()
+  if (!supabase) {
+    console.error("Supabase no está configurado en el servidor")
+    return Response.json([], { status: 500 })
+  }
 
   const { data, error } = await supabase
     .from('canciones')

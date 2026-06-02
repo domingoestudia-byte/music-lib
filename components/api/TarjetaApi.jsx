@@ -1,18 +1,19 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import Image from "next/image"
-import { supabase } from "@/lib/clientSupabase"
+import { useState } from "react";
+import Image from "next/image";
+import { supabase, supabaseConfigured } from "@/lib/clientSupabase";
+import { guardarCancionLocal } from "@/lib/localLibrary";
 
 function formatearDuracion(ms) {
-  if (!ms) return null
-  const segundos = Math.round(ms / 1000)
-  const min = Math.floor(segundos / 60)
-  const seg = segundos % 60
-  return `${min}:${seg.toString().padStart(2, "0")}`
+  if (!ms) return null;
+  const segundos = Math.round(ms / 1000);
+  const min = Math.floor(segundos / 60);
+  const seg = segundos % 60;
+  return `${min}:${seg.toString().padStart(2, "0")}`;
 }
 
-function mapearGenero(generoItunes) {
+function mapearGenero(genero) {
   const mapa = {
     Rock: "Rock",
     Pop: "Pop",
@@ -24,110 +25,113 @@ function mapearGenero(generoItunes) {
     Classical: "Clásica",
     Reggaeton: "Reggaeton",
     Latino: "Reggaeton",
-  }
-  return mapa[generoItunes] || "Otro"
+  };
+  return mapa[genero] || "Otro";
 }
 
 export default function TarjetaApi({ cancionData }) {
-  const [estado, setEstado] = useState("idle") // idle | anadiendo | exito | error
-
-  const duracion = formatearDuracion(cancionData.trackTimeMillis)
+  const [estado, setEstado] = useState("idle");
+  const duracion = formatearDuracion(cancionData.trackTimeMillis);
 
   const anadirABiblioteca = async () => {
-    if (estado === "anadiendo" || estado === "exito") return
-    setEstado("anadiendo")
+    if (estado === "anadiendo" || estado === "exito") return;
+    setEstado("anadiendo");
 
-    const { error } = await supabase.from("canciones").insert([
-      {
-        titulo: cancionData.trackName,
-        artista: cancionData.artistName,
-        album: cancionData.collectionName || "Desconocido",
-        genero: mapearGenero(cancionData.primaryGenreName),
-        duracion: cancionData.trackTimeMillis
-          ? Math.round(cancionData.trackTimeMillis / 1000)
-          : null,
-      },
-    ])
+    const payload = {
+      titulo: cancionData.trackName,
+      artista: cancionData.artistName,
+      album: cancionData.collectionName || "Desconocido",
+      genero: mapearGenero(cancionData.primaryGenreName),
+      duracion: cancionData.trackTimeMillis ? Math.round(cancionData.trackTimeMillis / 1000) : null,
+    };
+
+    if (!supabaseConfigured) {
+      guardarCancionLocal(payload);
+      setEstado("exito");
+      return;
+    }
+
+    const { error } = await supabase.from("canciones").insert([payload]);
 
     if (error) {
-      console.error(error)
-      setEstado("error")
-      setTimeout(() => setEstado("idle"), 2000)
+      console.error(error);
+      setEstado("error");
+      setTimeout(() => setEstado("idle"), 2000);
     } else {
-      setEstado("exito")
+      setEstado("exito");
     }
-  }
+  };
 
   const imagen = cancionData.artworkUrl100
     ? cancionData.artworkUrl100.replace("100x100bb", "300x300bb")
-    : null
+    : null;
 
   return (
-    <div className="relative group">
-      <article className="relative overflow-hidden rounded-2xl bg-zinc-800 shadow-lg transition-all duration-300 ease-out hover:shadow-2xl hover:shadow-black/50 hover:-translate-y-1">
-        {/* Imagen */}
-        <div className="relative aspect-square w-full bg-zinc-700 flex items-center justify-center overflow-hidden">
-          {imagen ? (
-            <Image
-              src={imagen}
-              alt={cancionData.trackName}
-              fill
-              unoptimized
-              className="object-cover"
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            />
-          ) : (
-            <svg
-              className="w-20 h-20 text-zinc-600 opacity-50"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 -960 960 960"
-              fill="currentColor"
-            >
-              <path d="M400-120q-66 0-113-47t-47-113q0-66 47-113t113-47q23 0 42.5 5.5T480-422v-418h240v160H560v400q0 66-47 113t-113 47Z" />
+    <article className="music-card">
+      <div className="artwork">
+        {imagen ? (
+          <Image
+            src={imagen}
+            alt={cancionData.trackName}
+            fill
+            unoptimized
+            className="object-cover"
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+          />
+        ) : (
+          <svg className="h-20 w-20 text-zinc-500/70" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor">
+            <path d="M400-120q-66 0-113-47t-47-113q0-66 47-113t113-47q23 0 42.5 5.5T480-422v-418h240v160H560v400q0 66-47 113t-113 47Z" />
+          </svg>
+        )}
+      </div>
+
+      <div className="p-3.5">
+        <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight text-white">{cancionData.trackName}</h2>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="line-clamp-1 text-xs text-zinc-400">{cancionData.artistName}</span>
+          {duracion && <span className="flex-shrink-0 text-xs text-zinc-500">{duracion}</span>}
+        </div>
+        <div className="mt-3">
+          <span className="pill">{mapearGenero(cancionData.primaryGenreName)}</span>
+        </div>
+
+        {cancionData.previewUrl ? (
+          <audio 
+            controls 
+            src={cancionData.previewUrl} 
+            className="mt-3 w-full rounded-lg bg-zinc-950/50 border border-white/10"
+            preload="none"
+          />
+        ) : (
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-xs text-zinc-500">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
             </svg>
-          )}
-        </div>
-
-        {/* Info */}
-        <div className="p-3">
-          <h2 className="text-white font-semibold text-sm leading-tight line-clamp-2">
-            {cancionData.trackName}
-          </h2>
-          <div className="flex items-center justify-between mt-1">
-            <span className="text-zinc-400 text-xs line-clamp-1">
-              {cancionData.artistName}
-            </span>
-            {duracion && (
-              <span className="text-zinc-500 text-xs">{duracion}</span>
-            )}
+            <span>Preview de audio no disponible para esta canción</span>
           </div>
-          <div className="mt-1">
-            <span className="inline-block bg-zinc-700 text-zinc-400 text-[10px] px-2 py-0.5 rounded-full">
-              {mapearGenero(cancionData.primaryGenreName)}
-            </span>
-          </div>
+        )}
 
-          <button
-            onClick={anadirABiblioteca}
-            disabled={estado === "anadiendo" || estado === "exito"}
-            className={`mt-3 w-full py-2 rounded-lg text-xs font-semibold transition-all duration-200 ${
-              estado === "exito"
-                ? "bg-emerald-600 text-white cursor-default"
-                : estado === "error"
-                ? "bg-red-600 text-white"
-                : "bg-emerald-700 hover:bg-emerald-600 text-white"
-            }`}
-          >
-            {estado === "anadiendo"
-              ? "Añadiendo..."
-              : estado === "exito"
-              ? "¡Añadida!"
+        <button
+          type="button"
+          onClick={anadirABiblioteca}
+          disabled={estado === "anadiendo" || estado === "exito"}
+          className={`btn mt-3 w-full ${
+            estado === "exito"
+              ? "bg-emerald-600 text-white"
               : estado === "error"
-              ? "Error"
-              : "Añadir a biblioteca"}
-          </button>
-        </div>
-      </article>
-    </div>
-  )
+                ? "bg-red-600 text-white"
+                : "btn-primary"
+          }`}
+        >
+          {estado === "anadiendo"
+            ? "Añadiendo..."
+            : estado === "exito"
+              ? "Añadida"
+              : estado === "error"
+                ? "Error"
+                : "Añadir"}
+        </button>
+      </div>
+    </article>
+  );
 }
