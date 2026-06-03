@@ -20,6 +20,21 @@ export default function FormularioCancion() {
     setEnviando(true);
     setMensaje(null);
 
+    let imagenUrl = null;
+
+    // Buscar carátula si hay artista y álbum
+    if (artista && album) {
+      try {
+        const res = await fetch(
+          `/api/cover-art?artist=${encodeURIComponent(artista)}&album=${encodeURIComponent(album)}`
+        );
+        const data = await res.json();
+        imagenUrl = data.imageUrl;
+      } catch (err) {
+        console.log("No se pudo obtener carátula:", err);
+      }
+    }
+
     if (!supabaseConfigured) {
       guardarCancionLocal({
         titulo,
@@ -27,6 +42,7 @@ export default function FormularioCancion() {
         album: album || "Desconocido",
         genero,
         duracion: duracion ? Number(duracion) : null,
+        imagen_url: imagenUrl,
       });
       setMensaje({ tipo: "exito", texto: "Canción añadida localmente." });
       setTitulo("");
@@ -46,6 +62,7 @@ export default function FormularioCancion() {
         album: album || "Desconocido",
         genero,
         duracion: duracion ? Number(duracion) : null,
+        imagen_url: imagenUrl,
       },
     ]);
 
@@ -54,7 +71,12 @@ export default function FormularioCancion() {
       setMensaje({ tipo: "error", texto: "Error al guardar la canción." });
       setEnviando(false);
     } else {
-      setMensaje({ tipo: "exito", texto: "Canción añadida correctamente." });
+      setMensaje({ 
+        tipo: "exito", 
+        texto: imagenUrl 
+          ? "✓ Canción añadida con carátula." 
+          : "✓ Canción añadida (sin carátula disponible)." 
+      });
       setTitulo("");
       setArtista("");
       setAlbum("");

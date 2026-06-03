@@ -37,21 +37,40 @@ export default function TarjetaApi({ cancionData }) {
     if (estado === "anadiendo" || estado === "exito") return;
     setEstado("anadiendo");
 
-    const payload = {
+    const imagenUrl = cancionData.artworkUrl100 
+      ? cancionData.artworkUrl100.replace("100x100bb", "300x300bb")
+      : null;
+
+    const payloadBase = {
       titulo: cancionData.trackName,
       artista: cancionData.artistName,
       album: cancionData.collectionName || "Desconocido",
       genero: mapearGenero(cancionData.primaryGenreName),
       duracion: cancionData.trackTimeMillis ? Math.round(cancionData.trackTimeMillis / 1000) : null,
+      imagen_url: imagenUrl,
     };
 
     if (!supabaseConfigured) {
-      guardarCancionLocal(payload);
+      guardarCancionLocal({ ...payloadBase, audio_url: cancionData.previewUrl || null });
       setEstado("exito");
       return;
     }
 
-    const { error } = await supabase.from("canciones").insert([payload]);
+    // Primero intentamos insertar con audio_url por si la columna existe
+    const payloadCompleto = { ...payloadBase, audio_url: cancionData.previewUrl || null };
+    let { data: inserted, error } = await supabase.from("canciones").insert([payloadCompleto]).select();
+
+    // Si falla por columna inexistente (columna audio_url no existe aún), insertamos sin ella
+    if (error && error.message?.includes("audio_url")) {
+      const result = await supabase.from("canciones").insert([payloadBase]).select();
+      inserted = result.data;
+      error = result.error;
+    }
+
+    // Si el insert fue exitoso, intentamos actualizar con el audio_url (puede fallar si la columna no existe)
+    if (!error && inserted && inserted[0] && cancionData.previewUrl) {
+      await supabase.from("canciones").update({ audio_url: cancionData.previewUrl }).eq("id", inserted[0].id);
+    }
 
     if (error) {
       console.error(error);

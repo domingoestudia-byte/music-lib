@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/serverSupabase"
 import Like from "@/components/Like"
+import DetalleCancionAudio from "@/components/DetalleCancionAudio"
 
 function formatearDuracion(segundos) {
   if (!segundos) return null;
@@ -97,6 +98,14 @@ export default async function DetalleCancion({ params }) {
                   day: "numeric",
                 })}
               </span>
+            </div>
+
+            <div className="mt-6">
+              <DetalleCancionAudio
+                audio_url={cancion.audio_url}
+                titulo={cancion.titulo}
+                artista={cancion.artista}
+              />
             </div>
           </div>
         </div>

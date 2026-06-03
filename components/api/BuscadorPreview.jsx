@@ -33,6 +33,7 @@ export default function BuscadorPreview() {
         primaryGenreName: track.album?.genre_id ? String(track.album.genre_id) : "Otro",
         trackTimeMillis: track.duration ? track.duration * 1000 : null,
         previewUrl: track.preview || null,
+        artworkUrl100: track.album?.cover_medium || track.album?.cover || null,
       }));
       setResultados(mapped);
     } catch (err) {
