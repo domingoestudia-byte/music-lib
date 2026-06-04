@@ -130,8 +130,10 @@ export default function TarjetaCancion({ cancionData }) {
         </article>
       </Link>
 
-      <div className="absolute right-2 top-2 z-10">
-        <Like idCancion={cancionData.id} />
+      <div className="absolute right-2 top-2 z-50 pointer-events-none">
+        <span className="pointer-events-auto">
+          <Like idCancion={cancionData.id} />
+        </span>
       </div>
     </div>
   );
